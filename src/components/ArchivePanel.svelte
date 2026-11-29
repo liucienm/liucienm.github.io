@@ -2,38 +2,47 @@
 import { onMount } from "svelte";
 
 import I18nKey from "../i18n/i18nKey";
-import { i18n } from "../i18n/translation";
+import { i18n, LANGUAGE_CHANGE_EVENT } from "../i18n/translation";
 import { getPostUrlBySlug } from "../utils/url-utils";
-
-export let tags: string[];
-export let categories: string[];
-export let sortedPosts: Post[] = [];
-
-const params = new URLSearchParams(window.location.search);
-tags = params.has("tag") ? params.getAll("tag") : [];
-categories = params.has("category") ? params.getAll("category") : [];
-const uncategorized = params.get("uncategorized");
 
 interface Post {
 	slug: string;
 	data: {
 		title: string;
 		tags: string[];
-		category?: string;
-		published: Date;
+		category?: string | null;
+		published: string | Date;
 	};
 }
+
+// Astro serialises props to the client, so `published` arrives as an ISO string.
+interface Props {
+	sortedPosts: Post[];
+}
+
+let { sortedPosts = [] }: Props = $props();
+
+// URL params are read on mount: `window` does not exist during SSR.
+let tags: string[] = [];
+let categories: string[] = [];
+let uncategorized: string | null = null;
+
+// Bump to re-render translated labels when the UI language changes.
+let langVersion = $state(0);
 
 interface Group {
 	year: number;
 	posts: Post[];
 }
 
-let groups: Group[] = [];
+// Read by the template, so it must be runes state (the component is in runes mode
+// because of `$props()`); a plain `let` would never re-render.
+let groups = $state<Group[]>([]);
 
-function formatDate(date: Date) {
-	const month = (date.getMonth() + 1).toString().padStart(2, "0");
-	const day = date.getDate().toString().padStart(2, "0");
+function formatDate(date: string | Date) {
+	const d = date instanceof Date ? date : new Date(date);
+	const month = (d.getMonth() + 1).toString().padStart(2, "0");
+	const day = d.getDate().toString().padStart(2, "0");
 	return `${month}-${day}`;
 }
 
@@ -41,7 +50,17 @@ function formatTag(tagList: string[]) {
 	return tagList.map((t) => `#${t}`).join(" ");
 }
 
-onMount(async () => {
+onMount(() => {
+	const onLanguageChange = () => {
+		langVersion += 1;
+	};
+	document.addEventListener(LANGUAGE_CHANGE_EVENT, onLanguageChange);
+
+	const params = new URLSearchParams(window.location.search);
+	tags = params.has("tag") ? params.getAll("tag") : [];
+	categories = params.has("category") ? params.getAll("category") : [];
+	uncategorized = params.get("uncategorized");
+
 	let filteredPosts: Post[] = sortedPosts;
 
 	if (tags.length > 0) {
@@ -64,7 +83,7 @@ onMount(async () => {
 
 	const grouped = filteredPosts.reduce(
 		(acc, post) => {
-			const year = post.data.published.getFullYear();
+			const year = new Date(post.data.published).getFullYear();
 			if (!acc[year]) {
 				acc[year] = [];
 			}
@@ -82,6 +101,8 @@ onMount(async () => {
 	groupedPostsArray.sort((a, b) => b.year - a.year);
 
 	groups = groupedPostsArray;
+
+	return () => document.removeEventListener(LANGUAGE_CHANGE_EVENT, onLanguageChange);
 });
 </script>
 
@@ -99,7 +120,7 @@ onMount(async () => {
                     ></div>
                 </div>
                 <div class="w-[70%] md:w-[80%] transition text-left text-50">
-                    {group.posts.length} {i18n(group.posts.length === 1 ? I18nKey.postCount : I18nKey.postsCount)}
+                    {langVersion, group.posts.length} {i18n(group.posts.length === 1 ? I18nKey.postCount : I18nKey.postsCount)}
                 </div>
             </div>
 

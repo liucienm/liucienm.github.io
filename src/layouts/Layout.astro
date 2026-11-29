@@ -16,20 +16,27 @@ import {
 	PAGE_WIDTH,
 } from "../constants/constants";
 import { defaultFavicons } from "../constants/icon";
+import type I18nKey from "../i18n/i18nKey";
 import type { Favicon } from "../types/config";
 import { pathsEqual, url } from "../utils/url-utils";
 import "katex/dist/katex.css";
 
 interface Props {
 	title?: string;
+	/** I18n key for `title`, so the document title can follow the UI language. */
+	titleKey?: I18nKey;
 	banner?: string;
 	description?: string;
+	/** I18n key for `description`. */
+	descriptionKey?: I18nKey;
 	lang?: string;
 	setOGTypeArticle?: boolean;
 	ogImage?: string;
+	/** Emit `noindex` and skip the canonical link (used by the 404 page). */
+	noindex?: boolean;
 }
 
-let { title, banner, description, lang, setOGTypeArticle, ogImage } = Astro.props;
+let { title, titleKey, banner, description, descriptionKey, lang, setOGTypeArticle, ogImage, noindex = false } = Astro.props;
 
 // apply a class to the body element to decide the height of the banner, only used for initial page load
 // Swup can update the body for each page visit, but it's after the page transition, causing a delay for banner height change
@@ -85,7 +92,6 @@ const bannerOffset =
 	<head>
 
 		<title>{pageTitle}</title>
-
 		<meta charset="UTF-8" />
 		<meta name="description" content={description || pageTitle}>
 		<meta name="author" content={profileConfig.name}>
@@ -115,8 +121,11 @@ const bannerOffset =
 		<meta name="twitter:image:alt" content={pageTitle}>
 		<meta itemprop="image" content={ogImageUrl}>
 
-		{/* 规范化链接：带不带查询参数/尾斜杠都指向唯一地址 */}
-		<link rel="canonical" href={canonicalUrl}>
+		{/* 规范化链接：带不带查询参数/尾斜杠都指向唯一地址；错误页不输出，避免指向不存在的 /404/ */}
+		{noindex
+			? <meta name="robots" content="noindex, follow">
+			: <link rel="canonical" href={canonicalUrl}>
+		}
 		<link rel="apple-touch-icon" href={url("/favicon/icon-180.png")}>
 
 		<meta name="viewport" content="width=device-width" />
@@ -168,7 +177,7 @@ const bannerOffset =
 		<link rel="alternate" type="application/rss+xml" title={profileConfig.name} href={`${Astro.site}rss.xml`}/>
 
 	</head>
-	<body class=" min-h-screen transition " class:list={[{"lg:is-home": isHomePage, "banner-natural": isHomePage, "enable-banner": enableBanner}]}
+	<body class=" min-h-screen transition " class:list={[{"lg:is-home": isHomePage, "banner-natural": enableBanner, "enable-banner": enableBanner}]}
 		  data-overlayscrollbars-initialize
 	>
 		<ConfigCarrier></ConfigCarrier>
@@ -355,6 +364,8 @@ import {
 	// SizeObserverPlugin,
 	// ClickScrollPlugin
 } from 'overlayscrollbars';
+import { applyTranslations, i18n } from "../i18n/translation";
+import type I18nKey from "../i18n/i18nKey";
 import {getHue, getStoredTheme, setHue, setTheme} from "../utils/setting-utils";
 import {pathsEqual, url} from "../utils/url-utils";
 import {
@@ -410,6 +421,22 @@ function disableAnimation() {
 */
 
 const bannerEnabled = !!document.getElementById('banner-wrapper')
+
+/**
+ * Swup only replaces the *text* of <title>, not its attributes, so the title key is
+ * read from the swapped content container instead of the <title> element.
+ */
+function applyPageMeta() {
+	const container = document.querySelector<HTMLElement>('[data-page-title-key]');
+	const titleKey = container?.dataset.pageTitleKey as I18nKey | undefined;
+	if (titleKey) {
+		document.title = `${i18n(titleKey)} - ${siteConfig.title}`;
+	}
+	const descriptionKey = container?.dataset.pageDescriptionKey as I18nKey | undefined;
+	if (descriptionKey) {
+		document.querySelector('meta[name="description"]')?.setAttribute('content', i18n(descriptionKey));
+	}
+}
 
 function setClickOutsideToClose(panel: string, ignores: string[]) {
 	document.addEventListener("click", event => {
@@ -520,6 +547,10 @@ function init() {
 	// disableAnimation()()		// TODO
 	loadTheme();
 	loadHue();
+	// Follow the visitor's UI language on first load and after every Swup page swap.
+	// Static markup is rendered in the site default; this brings it in line with the saved choice.
+	applyTranslations(document);
+	applyPageMeta();
 	initCustomScrollbar();
 	showBanner();
 }
@@ -561,11 +592,11 @@ const setup = () => {
 	window.swup.hooks.on('visit:start', (visit: {to: {url: string}}) => {
 		// change banner height immediately when a link is clicked
 		const bodyElement = document.querySelector('body')
-		if (pathsEqual(visit.to.url, url('/'))) {
-			bodyElement!.classList.add('lg:is-home');
-		} else {
-			bodyElement!.classList.remove('lg:is-home');
-		}
+		const goingHome = pathsEqual(visit.to.url, url('/'))
+		// `lg:is-home` only controls the extra home-page offset; the full-viewport
+		// background (`banner-natural`) stays on every page so inner pages match the
+		// home page instead of collapsing to a 35vh strip.
+		bodyElement!.classList.toggle('lg:is-home', goingHome);
 
 		// increase the page height during page transition to prevent the scrolling animation from jumping
 		const heightExtend = document.getElementById('page-height-extend')
@@ -601,11 +632,38 @@ const setup = () => {
         }, 200)
 	});
 }
-if (window?.swup?.hooks) {
-	setup()
-} else {
-	document.addEventListener('swup:enable', setup)
+/* `@swup/astro` initialises Swup after load/idle and exposes `window.swup` without
+   dispatching `swup:enable`, so that event may never fire. Poll briefly for the
+   instance instead; once found, the hooks above are registered exactly once. */
+let swupReady = false;
+function trySetup() {
+	if (swupReady) return;
+	if (window?.swup?.hooks) {
+		swupReady = true;
+		setup();
+		return;
+	}
+	window.setTimeout(trySetup, 100);
 }
+trySetup();
+
+/* After every Swup visit, re-apply the UI language to the freshly swapped markup
+   and re-init page-scoped behaviour (PhotoSwipe etc.). The integration dispatches
+   these DOM events itself. */
+const afterSwap = () => {
+	applyTranslations(document);
+	applyPageMeta();
+	// Swup's head plugin swaps <title>/<meta> asynchronously (it awaits assets),
+	// so re-apply once more after the new head has landed.
+	window.setTimeout(() => {
+		applyTranslations(document);
+		applyPageMeta();
+	}, 300);
+};
+document.addEventListener('astro:after-swap', afterSwap);
+document.addEventListener('astro:page-load', afterSwap);
+// The language toggle also updates <title>/<meta description> for the current page.
+document.addEventListener('page-meta-translate', applyPageMeta);
 
 let backToTopBtn = document.getElementById('back-to-top-btn');
 let toc = document.getElementById('toc-wrapper');

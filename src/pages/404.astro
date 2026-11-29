@@ -1,12 +1,17 @@
 ---
+import I18nKey from "../i18n/i18nKey";
+import { i18n } from "../i18n/translation";
 import MainGridLayout from "../layouts/MainGridLayout.astro";
+import { url } from "../utils/url-utils";
 ---
-<MainGridLayout title="404" description="页面不存在">
+<MainGridLayout title={i18n(I18nKey.notFound)} description={i18n(I18nKey.notFoundDescription)} noindex>
 	<div class="flex w-full rounded-[var(--radius-large)] overflow-hidden relative min-h-32">
 		<div class="card-base z-10 px-9 py-12 relative w-full flex flex-col items-center justify-center text-center gap-4">
-			<div class="text-6xl font-bold text-[var(--primary)]">404</div>
-			<p class="text-50">这一页不存在，或者已经被删掉了。</p>
-			<a href="/" class="btn-regular rounded-lg h-10 px-4 text-sm font-medium">回到首页</a>
+			<h1 class="text-6xl font-bold text-[var(--primary)]">404</h1>
+			<p class="text-50" data-i18n={I18nKey.notFoundDescription}>{i18n(I18nKey.notFoundDescription)}</p>
+			<a href={url("/")} class="btn-regular rounded-lg h-10 px-4 text-sm font-medium">
+				<span data-i18n={I18nKey.backToHome}>{i18n(I18nKey.backToHome)}</span>
+			</a>
 		</div>
 	</div>
 </MainGridLayout>

@@ -3,17 +3,32 @@ import I18nKey from "@i18n/i18nKey";
 import { i18n } from "@i18n/translation";
 import Icon from "@iconify/svelte";
 import { getDefaultHue, getHue, setHue } from "@utils/setting-utils";
+import { onMount } from "svelte";
 
-let hue = getHue();
-const defaultHue = getDefaultHue();
+// Explicit (empty) props so Astro's `client:*` typing resolves correctly.
+interface Props {}
+let {}: Props = $props();
+
+// Everything here touches the DOM / localStorage, so initialise after mount.
+// During SSR fall back to the site's configured default (250).
+const SSR_HUE = 250;
+let hue = $state(SSR_HUE);
+let defaultHue = $state(SSR_HUE);
+
+onMount(() => {
+	defaultHue = getDefaultHue();
+	hue = getHue();
+});
 
 function resetHue() {
-	hue = getDefaultHue();
+	hue = defaultHue;
 }
 
-$: if (hue || hue === 0) {
-	setHue(hue);
-}
+$effect(() => {
+	if (hue || hue === 0) {
+		setHue(hue);
+	}
+});
 </script>
 
 <div id="display-setting" class="float-panel float-panel-closed absolute transition-all w-80 right-4 px-4 py-4">

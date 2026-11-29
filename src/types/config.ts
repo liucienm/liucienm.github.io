@@ -1,4 +1,5 @@
 import type { AUTO_MODE, DARK_MODE, LIGHT_MODE } from "@constants/constants";
+import type I18nKey from "@i18n/i18nKey";
 
 export type SiteConfig = {
 	title: string;
@@ -48,12 +49,16 @@ export enum LinkPreset {
 	Home = 0,
 	Archive = 1,
 	About = 2,
+	Blog = 3,
+	Projects = 4,
 }
 
 export type NavBarLink = {
 	name: string;
 	url: string;
 	external?: boolean;
+	/** I18n key for `name`, so the label follows the UI language. External links leave it unset. */
+	i18nKey?: I18nKey;
 };
 
 export type NavBarConfig = {

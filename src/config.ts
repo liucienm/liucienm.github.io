@@ -10,7 +10,9 @@ import { LinkPreset } from "./types/config";
 export const siteConfig: SiteConfig = {
 	title: "liucienm's blog",
 	subtitle: "Throne of the Anxious.",
-	lang: "zh_CN", // Language code, e.g. 'en', 'zh_CN', 'ja', etc.
+	// 内容语言（文章正文），决定 <html lang>、RSS <language> 与 JSON-LD 的 inLanguage。
+	// 界面语言默认值单独在 src/i18n/translation.ts 的 DEFAULT_UI_LANGUAGE 里控制（现为英文）。
+	lang: "zh_CN",
 	themeColor: {
 		hue: 250, // Default hue for the theme color, from 0 to 360. e.g. red: 0, teal: 200, cyan: 250, pink: 345
 		fixed: false, // Hide the theme color picker for visitors
@@ -54,7 +56,10 @@ export const siteConfig: SiteConfig = {
 
 export const navBarConfig: NavBarConfig = {
 	links: [
-		LinkPreset.Home,
+		// 首页入口是左上角的房子图标（Navbar.astro），这里不再重复放 Home。
+		// 需要恢复时把 LinkPreset.Home 加回数组即可。
+		LinkPreset.Blog,
+		LinkPreset.Projects,
 		LinkPreset.Archive,
 		LinkPreset.About,
 		{

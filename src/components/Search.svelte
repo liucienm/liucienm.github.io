@@ -1,17 +1,29 @@
 <script lang="ts">
 import I18nKey from "@i18n/i18nKey";
-import { i18n } from "@i18n/translation";
+import { i18n, LANGUAGE_CHANGE_EVENT } from "@i18n/translation";
 import Icon from "@iconify/svelte";
 import { url } from "@utils/url-utils.ts";
 import { onMount } from "svelte";
 import type { SearchResult } from "@/global";
 
-let keywordDesktop = "";
-let keywordMobile = "";
-let result: SearchResult[] = [];
-let isSearching = false;
+// Explicit (empty) props so Astro's `client:*` typing resolves correctly.
+interface Props {}
+let {}: Props = $props();
+
+// These are read by the template, so they must be runes state (the component is in
+// runes mode because of `$props()`); a plain `let` would never re-render.
+let keywordDesktop = $state("");
+let keywordMobile = $state("");
+let result = $state<SearchResult[]>([]);
+let isSearching = $state(false);
 let pagefindLoaded = false;
 let initialized = false;
+// Bump to re-render translated placeholders when the UI language changes.
+let langVersion = $state(0);
+const searchPlaceholder = $derived.by(() => {
+	langVersion; // track language changes
+	return i18n(I18nKey.search);
+});
 
 const fakeResult: SearchResult[] = [
 	{
@@ -38,7 +50,11 @@ const togglePanel = () => {
 
 const setPanelVisibility = (show: boolean, isDesktop: boolean): void => {
 	const panel = document.getElementById("search-panel");
-	if (!panel || !isDesktop) return;
+	if (!panel) return;
+
+	// On mobile the panel is opened/closed by the search button; never auto-close it
+	// while the user is typing, otherwise the input would disappear under them.
+	if (!isDesktop && !show) return;
 
 	if (show) {
 		panel.classList.remove("float-panel-closed");
@@ -87,6 +103,11 @@ const search = async (keyword: string, isDesktop: boolean): Promise<void> => {
 };
 
 onMount(() => {
+	const onLanguageChange = () => {
+		langVersion += 1;
+	};
+	document.addEventListener(LANGUAGE_CHANGE_EVENT, onLanguageChange);
+
 	const initializeSearch = () => {
 		initialized = true;
 		pagefindLoaded =
@@ -123,18 +144,18 @@ onMount(() => {
 			}
 		}, 2000); // Adjust timeout as needed
 	}
+
+	return () => document.removeEventListener(LANGUAGE_CHANGE_EVENT, onLanguageChange);
 });
 
-$: if (initialized && keywordDesktop) {
-	(async () => {
-		await search(keywordDesktop, true);
-	})();
+// Search is driven by the input handlers (and by initialisation below), not by an
+// effect: writing `result` inside an effect that also reads it would re-trigger it.
+function onDesktopInput() {
+	void search(keywordDesktop, true);
 }
 
-$: if (initialized && keywordMobile) {
-	(async () => {
-		await search(keywordMobile, false);
-	})();
+function onMobileInput() {
+	void search(keywordMobile, false);
 }
 </script>
 
@@ -144,14 +165,15 @@ $: if (initialized && keywordMobile) {
       dark:bg-white/5 dark:hover:bg-white/10 dark:focus-within:bg-white/10
 ">
     <Icon icon="material-symbols:search" class="absolute text-[1.25rem] pointer-events-none ml-3 transition my-auto text-black/30 dark:text-white/30"></Icon>
-    <input placeholder="{i18n(I18nKey.search)}" bind:value={keywordDesktop} on:focus={() => search(keywordDesktop, true)}
+    <input placeholder={searchPlaceholder} bind:value={keywordDesktop} oninput={onDesktopInput} onfocus={() => search(keywordDesktop, true)}
+           data-lang-version={langVersion}
            class="transition-all pl-10 text-sm bg-transparent outline-0
          h-full w-40 active:w-60 focus:w-60 text-black/50 dark:text-white/50"
     >
 </div>
 
 <!-- toggle btn for phone/tablet view -->
-<button on:click={togglePanel} aria-label="Search Panel" id="search-switch"
+<button onclick={togglePanel} aria-label="Search Panel" id="search-switch"
         class="btn-plain scale-animation lg:!hidden rounded-lg w-11 h-11 active:scale-90">
     <Icon icon="material-symbols:search" class="text-[1.25rem]"></Icon>
 </button>
@@ -166,7 +188,8 @@ top-20 left-4 md:left-[unset] right-4 shadow-2xl rounded-2xl p-2">
       dark:bg-white/5 dark:hover:bg-white/10 dark:focus-within:bg-white/10
   ">
         <Icon icon="material-symbols:search" class="absolute text-[1.25rem] pointer-events-none ml-3 transition my-auto text-black/30 dark:text-white/30"></Icon>
-        <input placeholder="Search" bind:value={keywordMobile}
+        <input placeholder={searchPlaceholder} bind:value={keywordMobile} oninput={onMobileInput}
+               data-lang-version={langVersion}
                class="pl-10 absolute inset-0 text-sm bg-transparent outline-0
                focus:w-60 text-black/50 dark:text-white/50"
         >

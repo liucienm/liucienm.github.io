@@ -1,0 +1,27 @@
+---
+import type { GetStaticPaths } from "astro";
+import I18nKey from "@i18n/i18nKey";
+import { i18n } from "@i18n/translation";
+import Pagination from "../../components/control/Pagination.astro";
+import PostPage from "../../components/PostPage.astro";
+import { PAGE_SIZE } from "../../constants/constants";
+import MainGridLayout from "../../layouts/MainGridLayout.astro";
+import { getSortedPosts } from "../../utils/content-utils";
+
+export const getStaticPaths = (async ({ paginate }) => {
+	const allBlogPosts = await getSortedPosts();
+	return paginate(allBlogPosts, { pageSize: PAGE_SIZE });
+}) satisfies GetStaticPaths;
+
+const { page } = Astro.props;
+const len = page.data.length;
+---
+
+<MainGridLayout title={i18n(I18nKey.blog)} titleKey={I18nKey.blog} description={i18n(I18nKey.blogDescription)} descriptionKey={I18nKey.blogDescription}>
+    <div class="card-base onload-animation mb-4 px-6 md:px-9 py-5 flex items-center gap-3">
+        <div class="h-6 w-1 rounded-md bg-[var(--primary)] shrink-0"></div>
+        <h1 class="text-3xl font-bold text-90" data-i18n={I18nKey.blog}>{i18n(I18nKey.blog)}</h1>
+    </div>
+    <PostPage page={page}></PostPage>
+    <Pagination class="mx-auto onload-animation" page={page} style={`animation-delay: calc(var(--content-delay) + ${(len)*50}ms)`}></Pagination>
+</MainGridLayout>

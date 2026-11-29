@@ -1,0 +1,31 @@
+---
+import { Icon } from "astro-icon/components";
+import I18nKey from "@i18n/i18nKey";
+import { i18n } from "@i18n/translation";
+import ProjectCard from "../components/ProjectCard.astro";
+import { projects, projectsGitHubUrl } from "../projects";
+import MainGridLayout from "../layouts/MainGridLayout.astro";
+---
+
+<MainGridLayout title={i18n(I18nKey.projectsTitle)} titleKey={I18nKey.projectsTitle} description={i18n(I18nKey.projectsDescription)} descriptionKey={I18nKey.projectsDescription}>
+    <div class="card-base onload-animation mb-4 px-6 md:px-9 py-5 flex items-center gap-3">
+        <div class="h-6 w-1 rounded-md bg-[var(--primary)] shrink-0"></div>
+        <h1 class="text-3xl font-bold text-90" data-i18n={I18nKey.projectsTitle}>{i18n(I18nKey.projectsTitle)}</h1>
+    </div>
+
+    <div class="transition flex flex-col gap-4 onload-animation" style="animation-delay: calc(var(--content-delay) + 50ms);">
+        {projects.length > 0 && projects.map((project) => <ProjectCard project={project} />)}
+
+        {projects.length === 0 && (
+            <div class="card-base p-8 flex flex-col items-center text-center gap-3">
+                <Icon name="material-symbols:deployed-code-outline" class="text-[2.5rem] text-[var(--primary)]"></Icon>
+                <h2 class="text-xl font-bold text-90" data-i18n={I18nKey.noProjects}>{i18n(I18nKey.noProjects)}</h2>
+                <p class="text-50 text-sm max-w-md" data-i18n={I18nKey.noProjectsDescription}>{i18n(I18nKey.noProjectsDescription)}</p>
+                <a href={projectsGitHubUrl} target="_blank" rel="noopener noreferrer" class="btn-regular rounded-lg h-10 px-4 mt-2 text-sm font-bold">
+                    <Icon name="fa6-brands:github" class="text-[1.1rem] mr-2"></Icon>
+                    <span data-i18n={I18nKey.emptyProjectsAction}>{i18n(I18nKey.emptyProjectsAction)}</span>
+                </a>
+            </div>
+        )}
+    </div>
+</MainGridLayout>

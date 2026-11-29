@@ -4,6 +4,7 @@ import Footer from "@components/Footer.astro";
 import Navbar from "@components/Navbar.astro";
 import SideBar from "@components/widget/SideBar.astro";
 import type { MarkdownHeading } from "astro";
+import type I18nKey from "../i18n/i18nKey";
 import { Icon } from "astro-icon/components";
 import ImageWrapper from "../components/misc/ImageWrapper.astro";
 import TOC from "../components/widget/TOC.astro";
@@ -18,20 +19,29 @@ import { pathsEqual, url } from "../utils/url-utils";
 
 interface Props {
 	title?: string;
+	/** I18n key for `title`, so the document title can follow the UI language. */
+	titleKey?: I18nKey;
 	banner?: string;
 	description?: string;
+	/** I18n key for `description`. */
+	descriptionKey?: I18nKey;
 	lang?: string;
 	setOGTypeArticle?: boolean;
 	headings?: MarkdownHeading[];
+	/** Emit `noindex` and skip the canonical link (used by the 404 page). */
+	noindex?: boolean;
 }
 
 const {
 	title,
+	titleKey,
 	banner,
 	description,
+	descriptionKey,
 	lang,
 	setOGTypeArticle,
 	headings = [],
+	noindex = false,
 } = Astro.props;
 const hasBannerCredit =
 	siteConfig.banner.enable && siteConfig.banner.credit.enable;
@@ -46,7 +56,7 @@ const isHomePage = pathsEqual(Astro.url.pathname, url("/"));
 const showHomeWelcome = siteConfig.banner.enable && isHomePage;
 ---
 
-<Layout title={title} banner={banner} description={description} lang={lang} setOGTypeArticle={setOGTypeArticle}>
+<Layout title={title} titleKey={titleKey} banner={banner} description={description} descriptionKey={descriptionKey} lang={lang} setOGTypeArticle={setOGTypeArticle} noindex={noindex}>
 
 <!-- Navbar -->
 <slot slot="head" name="head"></slot>
@@ -60,6 +70,7 @@ const showHomeWelcome = siteConfig.banner.enable && isHomePage;
 {siteConfig.banner.enable && <div id="banner-wrapper" class={`absolute z-10 w-full transition duration-700 overflow-hidden`} style={`top: -${BANNER_HEIGHT_EXTEND}vh`}>
     <ImageWrapper id="banner" alt="Banner image of the blog" class:list={["object-cover h-full transition duration-700 opacity-0 scale-105"]}
                   src={siteConfig.banner.src} position={siteConfig.banner.position}
+                  priority widths={[480, 768, 1280, 1920]} sizes="100vw"
     >
     </ImageWrapper>
 </div>}
@@ -72,6 +83,8 @@ const showHomeWelcome = siteConfig.banner.enable && isHomePage;
         {siteConfig.subtitle && <span class="home-welcome-sub">{siteConfig.subtitle}</span>}
     </div>
 </div>}
+{/* Swup container must exist on every page; an empty placeholder keeps inner pages valid */}
+{!showHomeWelcome && <div id="home-welcome-wrapper" class="hidden"></div>}
 
 <!-- Main content -->
 <div class="absolute w-full z-30 pointer-events-none" style={`top: ${mainPanelTop}`}>
@@ -96,7 +109,8 @@ const showHomeWelcome = siteConfig.banner.enable && isHomePage;
 
             <SideBar class="mb-4 row-start-2 row-end-3 col-span-2 lg:row-start-1 lg:row-end-2 lg:col-span-1 lg:max-w-[17.5rem] onload-animation" headings={headings}></SideBar>
 
-            <main id="swup-container" class="transition-swup-fade col-span-2 lg:col-span-1 overflow-hidden">
+            <main id="swup-container" class="transition-swup-fade col-span-2 lg:col-span-1 overflow-hidden"
+                  data-page-title-key={titleKey} data-page-description-key={descriptionKey}>
                 <div id="content-wrapper" class="onload-animation">
                     <!-- the overflow-hidden here prevent long text break the layout-->
                     <!-- make id different from windows.swup global property -->

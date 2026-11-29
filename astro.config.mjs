@@ -38,7 +38,10 @@ export default defineConfig({
 			animationClass: "transition-swup-", // see https://swup.js.org/options/#animationselector
 			// the default value `transition-` cause transition delay
 			// when the Tailwind class `transition-all` is used
-			containers: ["main", "#toc"],
+			// `#home-welcome-wrapper` is rendered only on the home page; listing it as a
+			// container lets Swup replace/remove it with each visit instead of leaving a
+			// stale welcome block on inner pages.
+			containers: ["main", "#toc", "#home-welcome-wrapper"],
 			smoothScrolling: true,
 			cache: true,
 			preload: true,

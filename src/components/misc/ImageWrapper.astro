@@ -8,12 +8,27 @@ interface Props {
 	alt?: string;
 	position?: string;
 	basePath?: string;
+	/** Above-the-fold image: load eagerly with high fetch priority instead of lazy. */
+	priority?: boolean;
+	/** Candidate widths for the generated srcset (local images only). */
+	widths?: number[];
+	/** `sizes` attribute matching the layout; required for a useful srcset. */
+	sizes?: string;
 }
 
 import { Image } from "astro:assets";
 import { url } from "../../utils/url-utils";
 
-const { id, src, alt, position = "center", basePath = "/" } = Astro.props;
+const {
+	id,
+	src,
+	alt,
+	position = "center",
+	basePath = "/",
+	priority = false,
+	widths,
+	sizes,
+} = Astro.props;
 const className = Astro.props.class;
 
 const isLocal = !(
@@ -49,6 +64,17 @@ const imageStyle = `object-position: ${position}`;
 ---
 <div id={id} class:list={[className, 'overflow-hidden relative']}>
     <div class="transition absolute inset-0 dark:bg-black/10 bg-opacity-50 pointer-events-none"></div>
-    {isLocal && img && <Image src={img} alt={alt || ""} class={imageClass} style={imageStyle}/>}
-    {!isLocal && <img src={isPublic ? url(src) : src} alt={alt || ""} class={imageClass} style={imageStyle}/>}
+    {isLocal && img && (
+        <Image
+            src={img}
+            alt={alt || ""}
+            class={imageClass}
+            style={imageStyle}
+            loading={priority ? "eager" : undefined}
+            fetchpriority={priority ? "high" : undefined}
+            widths={widths}
+            sizes={sizes}
+        />
+    )}
+    {!isLocal && <img src={isPublic ? url(src) : src} alt={alt || ""} class={imageClass} style={imageStyle} loading={priority ? "eager" : undefined} fetchpriority={priority ? "high" : undefined}/>}
 </div>

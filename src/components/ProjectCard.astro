@@ -1,0 +1,35 @@
+---
+import { Icon } from "astro-icon/components";
+import I18nKey from "@i18n/i18nKey";
+import { i18n } from "@i18n/translation";
+import type { Project } from "../projects";
+
+interface Props {
+	project: Project;
+}
+
+const { project } = Astro.props;
+---
+
+<article class="card-base onload-animation p-6 flex flex-col gap-4">
+    <div class="flex items-start justify-between gap-4">
+        <h2 class="text-xl font-bold text-90 break-words">{project.name}</h2>
+        <a href={project.githubUrl} target="_blank" rel="noopener noreferrer"
+           aria-label={`${i18n(I18nKey.viewProjectOnGitHub)}: ${project.name}`}
+           data-i18n-aria={I18nKey.viewProjectOnGitHub}
+           class="btn-regular shrink-0 rounded-lg h-9 px-3 gap-2 text-sm font-bold">
+            <Icon name="fa6-brands:github" class="text-[1.1rem]"></Icon>
+            <span data-i18n={I18nKey.viewOnGitHub}>{i18n(I18nKey.viewOnGitHub)}</span>
+        </a>
+    </div>
+
+    <p class="text-75 leading-relaxed">{project.description}</p>
+
+    {project.tech && project.tech.length > 0 && (
+        <ul class="flex flex-wrap gap-2">
+            {project.tech.map((t) => (
+                <li class="rounded-md bg-[var(--btn-regular-bg)] px-2 py-1 text-xs font-medium text-[var(--btn-content)]">{t}</li>
+            ))}
+        </ul>
+    )}
+</article>
